@@ -8,6 +8,7 @@
 
 - **设置页「关于作者」资料补全**：按 GitHub 账号填写——作者 `AnGh78`、签名「万一呢？」、GitHub 外链 `https://github.com/AnGh78/EmoPulse`，头像换为 GitHub 头像（`static/img/author-avatar.png`，420×420 PNG）；头像加载失败或清空配置时仍回退到主题色人像占位。资料仍统一在 `static/js/about.js` 顶部的 `ABOUT` 修改。
 - **GitHub 开源发布**：仓库 https://github.com/AnGh78/EmoPulse（MIT）；源码推送至 `main`，`EmoPulse-v0.10.15-便携版.zip` 与 `EmoPulse-v0.10.15-android-debug.apk` 作为 Release 附件上传；`README.md` 增加 GitHub 仓库与下载说明。
+- **GitHub README 项目介绍升级**：新增版本 / 许可 / 平台 / 隐私徽章、4 张 v0.10.15 实际界面截图（`docs/screenshots/`：液态玻璃外观设置、背景与主题色自定义、实时监测、关于作者与公益打赏）、「功能亮点」与「外观与自定义（重点）」能力表，突出主题 / 主题色 / 6 套壁纸与自定义背景 / 背景图精调 / 毛玻璃等完整自定义能力。
 - 更新 `.smoke/check_v21.py`（作者 AnGh78 / 签名 万一呢？ / GitHub 外链 / 头像加载与回退），版本号同步升级为 `v0.10.15`，重新打包便携版与安卓 debug APK。
 
 ## v0.10.14 · 2026-12-24 · 设置页新增「关于作者」与「公益打赏」
