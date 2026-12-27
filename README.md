@@ -27,7 +27,7 @@ GitHub 仓库：https://github.com/AnGh78/EmoPulse · 下载：[Releases](https:
 
 ### 便携版（压缩包，推荐）
 
-解压 `EmoPulse-v0.10.15-便携版.zip` 后进入文件夹，**无需安装 Python**（已内置独立 Python 运行时与全部依赖）：
+从 [Releases](https://github.com/AnGh78/EmoPulse/releases) 下载 `EmoPulse-v0.10.15-portable-win64.zip`（本地打包名为 `EmoPulse-v0.10.15-便携版.zip`）后解压进入文件夹，**无需安装 Python**（已内置独立 Python 运行时与全部依赖）：
 
 1. 双击 **`一键启动.bat`**：自动启动本地服务，等 `/api/health` 真正就绪后再打开浏览器（通常是 `http://127.0.0.1:8765/`）；保持黑窗口开启即可，关闭窗口停止服务；若服务已在运行则只会打开浏览器。
 2. 需要用手机访问时：便携包为减小体积**没有附带** `tools/cloudflared.exe`，请从 Cloudflare 官方下载 `cloudflared-windows-amd64.exe` 改名为 `cloudflared.exe` 放进 `tools` 文件夹，再双击 **`一键手机访问.bat`**（会后台启动本地服务并建立临时 HTTPS 隧道，地址显示在窗口并写入 `tools/mobile_url.txt`）。
