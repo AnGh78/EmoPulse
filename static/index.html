@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark" data-glass="off" data-glass-style="liquid" data-lights="on">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="renderer" content="webkit" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" id="metaThemeColor" content="#06131a" />
+  <title>情绪脉搏 EmoPulse · 实时情绪 × 心率</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%230b2029'/%3E%3Cpath d='M4 19h7l3-9 5 16 3-10 2 4h8' fill='none' stroke='%232fd6c8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <script>
+    // 首屏前先把主题 / 毛玻璃参数写上，避免刷新时闪一下默认样式；老内核不支持 backdrop-filter 时自动退回不透明面板
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem('emopulse.appearance.v1') || '{}') || {};
+        var p = s.theme || 'system';
+        var dark = p === 'dark' || (p === 'system' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+        var canBlur = !!(window.CSS && CSS.supports && (CSS.supports('backdrop-filter', 'blur(2px)') || CSS.supports('-webkit-backdrop-filter', 'blur(2px)')));
+        var glass = s.glass === true && canBlur;
+        var blur = Number(s.blur); if (!isFinite(blur)) blur = 22; blur = Math.min(40, Math.max(0, blur));
+        var legacyA = Number(s.alpha); if (!isFinite(legacyA)) legacyA = 60; legacyA = Math.min(100, Math.max(0, legacyA));
+        var aD = Number(s.alphaDark); if (!isFinite(aD)) aD = legacyA; aD = Math.min(100, Math.max(0, aD));
+        var aL = Number(s.alphaLight); if (!isFinite(aL)) aL = legacyA; aL = Math.min(100, Math.max(0, aL));
+        var alpha = (dark ? aD : aL) / 100;
+        var ae = glass ? alpha : Math.max(alpha, 0.9);
+        var bgBlur = Number(s.bgBlur); if (!isFinite(bgBlur)) bgBlur = 0; bgBlur = Math.min(24, Math.max(0, bgBlur));
+        var veil = Number(s.veil); if (!isFinite(veil)) veil = 15; veil = Math.min(80, Math.max(0, veil)) / 100;
+        var r = document.documentElement;
+        r.dataset.theme = dark ? 'dark' : 'light';
+        r.dataset.glass = glass ? 'on' : 'off';
+        r.dataset.glassStyle = s.glassStyle === 'frost' ? 'frost' : 'liquid';
+        r.dataset.lights = s.lights === false ? 'off' : 'on';
+        r.style.colorScheme = dark ? 'dark' : 'light';
+        r.style.setProperty('--glass-blur', blur + 'px');
+        r.style.setProperty('--glass-alpha', String(alpha));
+        r.style.setProperty('--glass-a', ae.toFixed(3));
+        r.style.setProperty('--glass-a2', Math.min(1, ae + 0.08).toFixed(3));
+        r.style.setProperty('--bar-a', Math.min(1, ae + 0.24).toFixed(3));
+        r.style.setProperty('--bar-a2', Math.min(1, ae + 0.30).toFixed(3));
+        r.style.setProperty('--bg-image-blur', bgBlur + 'px');
+        r.style.setProperty('--bg-veil', String(veil));
+      } catch (e) { /* 忽略，使用默认深色 */ }
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/css/app.css?v=0.10.15" />
+</head>
+<body>
+  <!-- 液态玻璃（iOS 26）折射滤镜：边缘位移图（水平 / 垂直渐变），交给 backdrop-filter: url(#lg-refract) 使用 -->
+  <svg class="lg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="lg-refract" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feImage href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.015' stop-color='%23d6d6d6'/%3E%3Cstop offset='.035' stop-color='%23a6a6a6'/%3E%3Cstop offset='.06' stop-color='%238a8a8a'/%3E%3Cstop offset='.09' stop-color='%23808080'/%3E%3Cstop offset='.91' stop-color='%23808080'/%3E%3Cstop offset='.94' stop-color='%23757575'/%3E%3Cstop offset='.965' stop-color='%23595959'/%3E%3Cstop offset='.985' stop-color='%23292929'/%3E%3Cstop offset='1' stop-color='%23000'/%3E%3C/linearGradient%3E%3Crect width='100' height='100' fill='url(%23g)'/%3E%3C/svg%3E" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="hmap" />
+        <feImage href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.015' stop-color='%23d6d6d6'/%3E%3Cstop offset='.035' stop-color='%23a6a6a6'/%3E%3Cstop offset='.06' stop-color='%238a8a8a'/%3E%3Cstop offset='.09' stop-color='%23808080'/%3E%3Cstop offset='.91' stop-color='%23808080'/%3E%3Cstop offset='.94' stop-color='%23757575'/%3E%3Cstop offset='.965' stop-color='%23595959'/%3E%3Cstop offset='.985' stop-color='%23292929'/%3E%3Cstop offset='1' stop-color='%23000'/%3E%3C/linearGradient%3E%3Crect width='100' height='100' fill='url(%23g)'/%3E%3C/svg%3E" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="vmap" />
+        <feColorMatrix in="hmap" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0.5  0 0 0 0 1" result="hr" />
+        <feColorMatrix in="vmap" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 0 1" result="vg" />
+        <feComposite in="hr" in2="vg" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="map" />
+        <feDisplacementMap in="SourceGraphic" in2="map" scale="16" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
+  <!-- 背景层：预设渐变 / 自定义图片 + 遮罩，毛玻璃卡片模糊的就是这一层 -->
+  <div class="bg-scene" id="bgScene" aria-hidden="true">
+    <div class="bg-image" id="bgImage"></div>
+    <div class="bg-veil"></div>
+    <div class="bg-adapt" id="bgAdapt"></div>
+  </div>
+
+  <!-- 开屏门禁：首次设置本机账号与密码 + 强制阅读免责声明（仅供娱乐，不做医疗参考） -->
+  <div class="gate-mask" id="gateMask" hidden>
+    <div class="gate-card" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+      <div class="gate-brand">
+        <svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="rgba(47,214,200,.14)"/><path d="M4 19h7l3-9 5 16 3-10 2 4h8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div><b>情绪脉搏 EmoPulse</b><small>本地运行 · 仅供娱乐与自我观察</small></div>
+      </div>
+      <h1 id="gateTitle">设置本机账号</h1>
+      <p class="gate-lead" id="gateLead">首次使用请先设置本机账号与密码，并阅读下方声明。全部数据只保存在这台电脑，不上传。</p>
+      <form class="gate-form" id="gateForm" autocomplete="off"></form>
+      <details class="gate-disclaimer" id="gateDisclaimer" open></details>
+      <div class="gate-actions" id="gateActions"></div>
+      <p class="gate-error" id="gateError" hidden></p>
+    </div>
+  </div>
+
+  <!-- 设置页常驻：完整免责声明与非适用场景 -->
+  <div class="modal-mask" id="disclaimerMask" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="disclaimerTitle">
+      <div class="modal-head">
+        <b id="disclaimerTitle">使用声明 · 免责声明与非适用场景</b>
+        <button id="btnDisclaimerClose" class="icon-btn" type="button" aria-label="关闭使用声明">×</button>
+      </div>
+      <div class="modal-body" id="disclaimerBody"></div>
+    </div>
+  </div>
+
+  <!-- 左上角悬浮胶囊：本机用户头像与账号名（与右上角胶囊同款玻璃材质） -->
+  <button class="user-dock" id="userDock" type="button" title="查看用户账户" aria-label="查看用户账户">
+    <span class="user-avatar" id="userDockAvatar" aria-hidden="true">?</span>
+    <span class="user-name" id="userDockName">未登录</span>
+  </button>
+
+  <!-- 右上角悬浮胶囊：主题快切 + 模型状态（固定悬浮、不随页面滚动，与底部导航同款玻璃材质） -->
+  <div class="top-dock" id="topDock" role="group" aria-label="主题切换与模型状态">
+    <button id="btnQuickTheme" class="icon-btn" type="button" title="切换深色 / 浅色主题" aria-label="切换深色或浅色主题">
+      <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
+      <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7z"/></svg>
+    </button>
+    <span class="chip" id="chipModel"><i class="dot"></i><span>模型加载中…</span></span>
+    <span class="chip" id="chipWs" hidden><i class="dot"></i><span>连接中</span></span>
+  </div>
+
+  <main>
+    <!-- ============================== 实时监测 ============================== -->
+    <section id="view-live" class="view">
+      <div class="live-wrap">
+        <div class="card camera-card">
+          <video id="cam" playsinline muted></video>
+          <canvas id="overlay"></canvas>
+          <div class="hud hud-left" id="hud" hidden>
+            <i class="rec-dot"></i><span>REC</span><b id="hudTime">00:00</b>
+          </div>
+          <div class="hud hud-right" id="camBadge" hidden>未检测到人脸</div>
+          <div class="hud hud-center multi-face-badge" id="multiFaceBadge" hidden></div>
+          <div class="calib-mask" id="liveCalib" hidden>
+            <div class="calib-box">
+              <b>戴眼镜校准</b>
+              <span id="liveCalibText">请保持表情放松、正视镜头</span>
+              <div class="calib-bar"><i id="liveCalibFill"></i></div>
+              <small id="liveCalibPct">0%</small>
+            </div>
+          </div>
+          <button id="btnStopTop" class="btn danger cam-stop" hidden>■ 结束并生成报告</button>
+          <div class="cam-idle" id="camIdle">
+            <div class="cam-idle-inner">
+              <h2>准备好了就开始</h2>
+              <p>打开摄像头后会实时识别面部表情，并把每条采样（5 次/秒）记录到本次会话；结束时会自动生成分析报告。</p>
+              <input id="sessionName" class="input" type="text" maxlength="40" placeholder="会话名称（可选，如：面试模拟 01）" />
+              <div class="idle-field">
+                <label>情绪分段窗口</label>
+                <div id="segCtlIdle"></div>
+              </div>
+              <div class="cam-idle-actions">
+                <button id="btnStart" class="btn primary lg" disabled>开始监测</button>
+              </div>
+              <p class="hint" id="camHint">首次启动会加载本地人脸模型（约 3–5 秒）</p>
+            </div>
+          </div>
+        </div>
+
+        <aside class="side-col">
+          <div class="card emo-card" id="emotionCard">
+            <div class="emo-head">
+              <span class="emo-title">当前情绪</span>
+              <span class="emo-sub" id="emoSub">等待开始</span>
+            </div>
+            <div class="emo-main">
+              <div class="emo-name" id="emoLabel">—</div>
+              <div class="emo-pct" id="emoPct">—</div>
+            </div>
+            <div class="emo-cues" id="emoCues">还没有数据，点击左侧“开始监测”</div>
+            <div class="intensity-row">
+              <span class="intensity-label">情绪强度</span>
+              <div class="bar"><i id="intensityBar"></i></div>
+              <span class="intensity-val" id="intensityVal">0%</span>
+            </div>
+          </div>
+
+          <div class="card chips-card">
+            <div class="card-title"><span>情绪分布</span><span class="card-note">每 0.2 秒一次采样</span></div>
+            <div class="emo-chips" id="chips"></div>
+          </div>
+
+          <div class="card hr-card">
+            <div class="card-title"><span>心率</span><span class="badge" id="hrSourceBadge">未连接</span></div>
+            <div class="hr-main">
+              <div class="hr-left">
+                <div class="hr-value"><span id="hrBpm">--</span><small>bpm</small></div>
+                <div class="hr-status" id="hrStatus">连接手环，或在下方选择心率来源</div>
+              </div>
+              <canvas id="hrSpark" class="hr-spark"></canvas>
+            </div>
+            <div class="hr-actions">
+              <button id="btnHrBt" class="btn sm">连接手环（蓝牙）</button>
+              <button id="btnHrSim" class="btn sm ghost">模拟心率</button>
+              <button id="btnHrStop" class="btn sm ghost" hidden>断开心率</button>
+            </div>
+            <p class="hint">手环需开启“心率广播”（标准 BLE 心率服务 0x180D）。没有手环时可用“模拟心率”先跑通全流程；安卓手机中转见 README。</p>
+          </div>
+        </aside>
+      </div>
+
+      <div class="card timeline-card">
+        <div class="card-title">
+          <span>情绪时间轴 <span class="card-note">堆叠面积为 8 类情绪占比，折线为心率</span></span>
+          <div class="seg">
+            <button class="seg-btn active" data-win="60">近 60 秒</button>
+            <button class="seg-btn" data-win="all">全程</button>
+          </div>
+        </div>
+        <div id="liveEmoFilter" data-emo-filter></div>
+        <div class="chart-wrap">
+          <canvas id="liveChart" class="timeline-canvas"></canvas>
+          <div class="tooltip" id="liveTip" hidden></div>
+        </div>
+        <div class="legend" id="liveLegend"></div>
+      </div>
+
+      <div class="bottom-grid">
+        <div class="card events-card">
+          <div class="card-title"><span>事件与备注</span><span class="card-note">峰值、心率骤升会自动记录，也可以手动打点</span></div>
+          <div class="note-row">
+            <input id="noteInput" class="input" type="text" maxlength="80" placeholder="记一笔：如“开始提问”“说到薪资”" />
+            <button id="btnNote" class="btn sm">添加备注</button>
+          </div>
+          <ul class="event-list" id="liveEvents"></ul>
+        </div>
+
+        <div class="card stats-card">
+          <div class="card-title"><span>本次会话</span><span class="card-note">实时统计</span></div>
+          <div class="stat-grid">
+            <div class="stat"><span>已监测</span><b id="statTime">00:00</b></div>
+            <div class="stat"><span>当前主导情绪</span><b id="statTop">—</b></div>
+            <div class="stat"><span>强度均值</span><b id="statInt">—</b></div>
+            <div class="stat"><span>心率均值</span><b id="statHr">—</b></div>
+          </div>
+          <button id="btnStop" class="btn danger block" disabled>结束并生成报告</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================== 视频分析 ============================== -->
+    <section id="view-video" class="view" hidden>
+      <div class="video-layout" id="videoLayout">
+        <div class="card video-card">
+          <div class="card-title"><span>导入视频做逐帧分析</span><span class="card-note">在浏览器本地逐帧运行同一套人脸模型，视频不会上传</span></div>
+          <div class="dropzone" id="dropZone">
+            <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true">
+              <rect x="6" y="10" width="36" height="28" rx="5" fill="none" stroke="currentColor" stroke-width="2"/>
+              <path d="M20 18l10 6-10 6z" fill="currentColor"/>
+            </svg>
+            <div class="dz-title" id="dzTitle">把视频拖进来，或点击选择文件</div>
+            <div class="dz-sub">支持 mp4 / webm / mov，建议单张人脸；画面不会离开这台设备</div>
+            <input id="videoFile" type="file" accept="video/*" hidden />
+          </div>
+          <div class="vid-options">
+            <span>分析方式</span>
+            <div class="glass-style-seg vid-mode-seg" id="vidModeSeg" role="radiogroup" aria-label="视频分析方式">
+              <button class="glass-style-opt" type="button" data-vid-mode="fast" role="radio" aria-checked="true"><b>快速识别</b></button>
+              <button class="glass-style-opt" type="button" data-vid-mode="slow" role="radio" aria-checked="false"><b>慢速分析</b></button>
+            </div>
+            <span class="vid-mode-note" id="vidModeNote">每 0.5 秒抽一帧，几秒内出结果，适合快速看结论</span>
+          </div>
+          <div class="vid-options">
+            <span>情绪分段窗口</span>
+            <div id="segCtlVideo"></div>
+          </div>
+          <div class="vid-preview-wrap" id="vidPreviewWrap" hidden>
+            <div class="vid-stage" id="vidStage">
+              <video id="vidPreview" playsinline muted></video>
+              <canvas id="vidOverlay" class="vid-overlay" hidden></canvas>
+              <div class="hud hud-left vid-hud" id="vidHud" hidden><i class="rec-dot"></i><span>分析中</span><b id="vidHudTime">00:00</b></div>
+              <div class="hud hud-right vid-badge" id="vidBadge" hidden>识别中…</div>
+              <div class="hud hud-center multi-face-badge" id="vidMultiBadge" hidden></div>
+              <div class="calib-mask vid-calib" id="vidCalib" hidden>
+                <div class="calib-box">
+                  <b>戴眼镜校准</b>
+                  <span id="vidCalibText">请保持表情放松、正视镜头</span>
+                  <div class="calib-bar"><i id="vidCalibFill"></i></div>
+                  <small id="vidCalibPct">0%</small>
+                </div>
+              </div>
+            </div>
+            <div class="vid-meta" id="vidInfo"></div>
+          </div>
+          <div class="vid-actions" id="vidActions" hidden>
+            <button id="btnAnalyzeVideo" class="btn primary">开始分析</button>
+            <button id="btnClearVideo" class="btn ghost">重新选择</button>
+            <div class="progress" id="vidProgress" hidden><i id="vidProgressFill"></i></div>
+            <span class="hint" id="vidStatus"></span>
+          </div>
+        </div>
+
+        <aside class="video-side" id="vidSide" hidden>
+          <div class="card emo-card" id="vidEmoCard">
+            <div class="emo-head">
+              <span class="emo-title">当前情绪</span>
+              <span class="emo-sub" id="vidEmoSub">等待开始</span>
+            </div>
+            <div class="emo-main">
+              <div class="emo-name" id="vidEmoLabel">—</div>
+              <div class="emo-pct" id="vidEmoPct">—</div>
+            </div>
+            <div class="emo-cues" id="vidEmoCues">点「开始慢速分析」，这里会跟着画面实时显示面部捕捉、当前情绪与面部线索</div>
+            <div class="intensity-row">
+              <span class="intensity-label">情绪强度</span>
+              <div class="bar"><i id="vidIntensityBar"></i></div>
+              <span class="intensity-val" id="vidIntensityVal">0%</span>
+            </div>
+          </div>
+
+          <div class="card chips-card">
+            <div class="card-title"><span>情绪分布</span><span class="card-note">每 0.2 秒采样一次</span></div>
+            <div class="emo-chips" id="vidChips"></div>
+          </div>
+
+          <div class="card vid-proc-card">
+            <div class="card-title"><span>分析过程</span><span class="card-note" id="vidProcNote">未开始</span></div>
+            <div id="vidEmoFilter" data-emo-filter></div>
+            <div class="chart-wrap vid-chart-wrap">
+              <canvas id="vidChart" class="timeline-canvas"></canvas>
+            </div>
+            <div class="legend" id="vidLegend"></div>
+            <div class="stat-grid vid-stats">
+              <div class="stat"><span>已分析</span><b id="vidStatTime">00:00</b></div>
+              <div class="stat"><span>采样帧数</span><b id="vidStatFrames">0</b></div>
+              <div class="stat"><span>检出人脸</span><b id="vidStatFace">—</b></div>
+              <div class="stat"><span>主导情绪</span><b id="vidStatTop">—</b></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============================== 历史报告 ============================== -->
+    <section id="view-history" class="view" hidden>
+      <div class="card">
+        <div class="card-title">
+          <span>历史会话</span>
+          <button id="btnRefreshHistory" class="btn sm ghost">刷新</button>
+        </div>
+        <div id="historyList" class="history-list"></div>
+        <div id="historyEmpty" class="empty" hidden>还没有任何记录。去“实时监测”开始第一次，或者到“视频分析”导入一段视频。</div>
+      </div>
+    </section>
+
+    <!-- ============================== 报告详情 ============================== -->
+    <section id="view-report" class="view" hidden>
+      <div id="reportRoot"></div>
+    </section>
+
+    <!-- ============================== 设置 ============================== -->
+    <section id="view-settings" class="view" hidden>
+      <div class="settings-layout">
+        <div class="settings-head">
+          <div>
+            <h2>外观设置 <span class="ver-badge" id="appVersion" data-app-version title="当前版本">v0.10.15</span></h2>
+            <p class="hint" style="margin-top:4px">主题、主题色、背景图与毛玻璃效果即时生效；设置只保存在这台电脑的浏览器里，不会上传。</p>
+          </div>
+          <div class="settings-head-actions">
+            <button id="btnChangelog" class="btn sm ghost" type="button">版本说明</button>
+            <button id="btnAppearanceReset" class="btn sm ghost" type="button">恢复默认外观</button>
+          </div>
+        </div>
+
+        <div class="deck-mode-bar card">
+          <div class="deck-mode-info">
+            <b>预设卡片堆叠方式</b>
+            <small>背景与主题色预设都收成钱包式卡堆：点封面拉出，选完自动收回；这里在「竖向拉出」和「完整列表」之间切换</small>
+          </div>
+          <div class="deck-mode-seg" id="deckModeSeg" role="radiogroup" aria-label="卡片堆叠展开方式">
+            <button class="deck-mode-opt" type="button" data-deck-mode="pull" role="radio" aria-checked="true">竖向拉出</button>
+            <button class="deck-mode-opt" type="button" data-deck-mode="grid" role="radio" aria-checked="false">完整列表</button>
+          </div>
+        </div>
+
+        <div class="settings-grid">
+          <div class="set-col">
+            <!-- 系统主题 -->
+            <div class="card set-card">
+              <div class="card-title"><span>系统主题</span><span class="card-note" id="themeNote">跟随系统</span></div>
+              <div class="theme-picker" id="themePicker" role="radiogroup" aria-label="系统主题">
+                <button class="theme-opt" type="button" data-theme-pref="light" role="radio" aria-checked="false">
+                  <span class="theme-prev prev-light" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span class="theme-name">浅色</span>
+                  <span class="theme-desc">明亮通透，适合白天</span>
+                </button>
+                <button class="theme-opt" type="button" data-theme-pref="dark" role="radio" aria-checked="false">
+                  <span class="theme-prev prev-dark" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span class="theme-name">深色</span>
+                  <span class="theme-desc">沉浸低光，适合夜间</span>
+                </button>
+                <button class="theme-opt" type="button" data-theme-pref="system" role="radio" aria-checked="false">
+                  <span class="theme-prev prev-system" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span class="theme-name">跟随系统</span>
+                  <span class="theme-desc">随 Windows / macOS 深浅色自动切换</span>
+                </button>
+              </div>
+              <p class="hint">右上角悬浮胶囊里的 ☀ / ☾ 按钮可以在深色和浅色之间快速切换。</p>
+            </div>
+
+            <!-- 主题色 -->
+            <div class="card set-card">
+              <div class="card-title"><span>主题色</span><span class="card-note" id="accentNote">自动跟随背景</span></div>
+              <p class="hint" style="margin:0 0 10px">按钮、选中态、文字高亮、底部导航和图表强调色都会跟着变；会自动适配当前深浅主题的亮度，保证看得清。</p>
+              <button class="accent-auto" id="btnAccentAuto" type="button">
+                <i class="auto-dot" aria-hidden="true"></i>
+                <span>自动跟随背景</span>
+                <small id="accentAutoHex">—</small>
+              </button>
+              <div class="deck accent-deck" id="accentDeck" data-mode="pull" data-open="0">
+                <button class="deck-cover" id="accentCover" type="button" aria-expanded="false" aria-controls="accentSwatches" aria-label="展开主题色预设"></button>
+                <div class="deck-stage">
+                  <div class="swatches" id="accentSwatches" role="group" aria-label="主题色预设"></div>
+                  <button class="deck-close" type="button">收起</button>
+                </div>
+              </div>
+              <div class="accent-custom" id="accentCustomRow">
+                <label for="accentColor">自定义颜色</label>
+                <input type="color" id="accentColor" value="#4da3ff" aria-label="自定义主题色" />
+                <code id="accentHex">#4DA3FF</code>
+                <button class="accent-save" id="btnAccentSave" type="button" title="把当前颜色保存为卡片放进卡堆（最多 5 个）">保存</button>
+              </div>
+              <p class="preview-hint" id="accentPreviewHint">主题色预览：按钮、徽章、文字高亮会实时套用当前主题色，切换深浅主题时自动适配明暗。</p>
+              <div class="accent-preview" aria-hidden="true">
+                <button class="btn primary sm" type="button" tabindex="-1">开始监测</button>
+                <span class="accent-chip"><i></i>专注 32%</span>
+                <span class="badge on">已连接</span>
+                <span class="accent-link">高亮文字</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="set-col">
+            <!-- 毛玻璃 -->
+            <div class="card set-card">
+              <div class="card-title"><span>毛玻璃效果</span><span class="card-note">参考 iOS 26 / OriginOS 的玻璃材质</span></div>
+              <div class="glass-style-seg" id="glassStyleSeg" role="radiogroup" aria-label="玻璃风格">
+                <button class="glass-style-opt" type="button" data-glass-style="liquid" role="radio" aria-checked="false"><b>液态玻璃</b></button>
+                <button class="glass-style-opt" type="button" data-glass-style="frost" role="radio" aria-checked="false"><b>经典毛玻璃</b></button>
+              </div>
+              <div class="set-row">
+                <div class="set-label">
+                  <b>白色灯光</b>
+                  <small>液态玻璃的镜面高光、斜向反光、渐变光边与内高光（含毛玻璃白雾）；关闭后只保留模糊、折射与投影</small>
+                </div>
+                <button id="tgLights" class="switch" type="button" role="switch" aria-checked="true" aria-label="白色灯光"><i></i></button>
+              </div>
+              <div class="set-row">
+                <div class="set-label">
+                  <b>开启毛玻璃</b>
+                  <small>卡片、卡内小圆角块（情绪格 / 按钮 / 选项）、顶部与底部悬浮胶囊、浮层对背后的背景做模糊与增饱和；关闭后（或浏览器不支持时）面板自动加厚，保证文字清晰</small>
+                </div>
+                <button id="tgGlass" class="switch" type="button" role="switch" aria-checked="true" aria-label="开启毛玻璃"><i></i></button>
+              </div>
+              <div class="set-row col">
+                <div class="set-label">
+                  <b>模糊强度</b>
+                  <small>数值越大，卡片后面的背景越“糊”</small>
+                </div>
+                <div class="range-row">
+                  <input id="rngBlur" type="range" min="0" max="40" step="1" value="22" aria-label="模糊强度" />
+                  <output id="outBlur" for="rngBlur">22 px</output>
+                </div>
+              </div>
+              <div class="set-row col">
+                <div class="set-label">
+                  <b>面板不透明度</b>
+                  <small>0% 完全透明，100% 完全不透明；深色和浅色各自记住自己的数值</small>
+                </div>
+                <div class="range-row">
+                  <input id="rngAlpha" type="range" min="0" max="100" step="1" value="60" aria-label="面板不透明度" />
+                  <output id="outAlpha" for="rngAlpha">60%</output>
+                </div>
+                <p class="hint" id="alphaMemory"></p>
+                <p class="hint" id="alphaGuard" hidden></p>
+              </div>
+              <div class="set-row">
+                <div class="set-label">
+                  <b>自动对比度保护</b>
+                  <small>开启后，背景与当前主题反差过大、文字可能看不清时会自动加深面板（会覆盖你设定的透明度）；默认关闭，完全按你设定的透明度显示</small>
+                </div>
+                <button id="tgGuard" class="switch" type="button" role="switch" aria-checked="false" aria-label="自动对比度保护"><i></i></button>
+              </div>
+              <div class="glass-sample" aria-hidden="true">
+                <div class="glass-sample-card">
+                  <b>实时预览</b>
+                  <span>这块小卡片和整个页面共用同一组模糊、透明度参数，拖动滑块即可对比。</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 背景图 -->
+          <div class="card set-card set-wide">
+            <div class="card-title"><span>背景图</span><span class="card-note">可选用内置壁纸、自定义颜色，或上传自己的照片，最多保存 5 张</span></div>
+            <div class="deck bg-deck" id="bgDeck" data-mode="pull" data-open="0">
+              <button class="deck-cover" id="bgCover" type="button" aria-expanded="false" aria-controls="bgGrid" aria-label="展开背景预设"></button>
+              <div class="deck-stage">
+                <div class="bg-grid" id="bgGrid"></div>
+                <button class="deck-close" type="button">收起</button>
+              </div>
+            </div>
+            <div class="bg-colors" id="bgColors">
+              <div class="bg-custom-block" id="bgSolidBlock">
+                <div class="bg-custom-info">
+                  <b>纯色背景</b>
+                  <small>点一下颜色即切换为纯色背景</small>
+                </div>
+                <label class="color-field">
+                  <input type="color" id="bgSolidPick" value="#3f7fe6" aria-label="纯色背景颜色" />
+                  <code id="bgSolidHex">#3F7FE6</code>
+                </label>
+              </div>
+              <div class="bg-custom-block" id="bgDuoBlock">
+                <div class="bg-custom-info">
+                  <b>双色渐变</b>
+                  <small>自动在两色之间生成自然柔和的过渡</small>
+                </div>
+                <div class="duo-fields">
+                  <label class="color-field">
+                    <input type="color" id="bgDuoA" value="#4da3ff" aria-label="渐变起始色" />
+                    <code id="bgDuoAHex">#4DA3FF</code>
+                  </label>
+                  <span class="duo-sep" aria-hidden="true">→</span>
+                  <label class="color-field">
+                    <input type="color" id="bgDuoB" value="#8b7cff" aria-label="渐变结束色" />
+                    <code id="bgDuoBHex">#8B7CFF</code>
+                  </label>
+                </div>
+              </div>
+            </div>
+            <div class="set-row col">
+              <div class="set-label">
+                <b>背景虚化</b>
+                <small>给背景图加一点模糊，更像壁纸；默认渐变背景不受影响</small>
+              </div>
+              <div class="range-row">
+                <input id="rngBgBlur" type="range" min="0" max="24" step="1" value="0" aria-label="背景虚化" />
+                <output id="outBgBlur" for="rngBgBlur">0 px</output>
+              </div>
+            </div>
+            <div class="set-row col">
+              <div class="set-label">
+                <b>背景遮罩</b>
+                <small>手动在背景上再压一层底色（深色主题压暗、浅色主题提亮）；和下面的自动柔化可叠加；深色和浅色各自记住自己的数值</small>
+              </div>
+              <div class="range-row">
+                <input id="rngVeil" type="range" min="0" max="80" step="1" value="15" aria-label="背景遮罩" />
+                <output id="outVeil" for="rngVeil">15%</output>
+              </div>
+              <p class="hint" id="veilMemory"></p>
+            </div>
+            <div class="set-row">
+              <div class="set-label">
+                <b>背景自动柔化</b>
+                <small>按当前主题自动给背景加柔化遮罩：深色主题把浅色背景压暗，浅色主题给亮背景轻压冷调、给过暗背景提亮；不改你设定的面板透明度</small>
+              </div>
+              <button id="tgAdapt" class="switch" type="button" role="switch" aria-checked="true" aria-label="背景自动柔化"><i></i></button>
+            </div>
+            <div class="set-row">
+              <div class="set-label">
+                <b>自动切换文字明暗</b>
+                <small>根据玻璃面板合成后的实际亮度，自动选用深色或浅色文字；低透明度叠浅色 / 深色背景时依然清晰</small>
+              </div>
+              <button id="tgAutoInk" class="switch" type="button" role="switch" aria-checked="true" aria-label="自动切换文字明暗"><i></i></button>
+            </div>
+            <input type="file" id="bgFile" accept="image/*" hidden />
+            <p class="hint">最多可保存 5 张背景图：上传的图片会自动压缩到最长边 2560px 并保存在浏览器本地（IndexedDB），不会上传到任何服务器；每张图片卡片右上角的 × 可单独删除，选中哪张就立刻切换为哪张背景。</p>
+          </div>
+
+          <!-- 识别引擎 -->
+          <div class="card set-card set-wide" id="engineCard">
+            <div class="card-title"><span>识别引擎</span><span class="card-note" id="engineNote">自动（GPU 优先，失败回退 CPU）</span></div>
+            <div class="glass-style-seg engine-seg" id="engineSeg" role="radiogroup" aria-label="识别引擎">
+              <button class="glass-style-opt" type="button" data-engine="auto" role="radio" aria-checked="true"><b>自动</b></button>
+              <button class="glass-style-opt" type="button" data-engine="gpu" role="radio" aria-checked="false"><b>GPU</b></button>
+              <button class="glass-style-opt" type="button" data-engine="cpu" role="radio" aria-checked="false"><b>CPU</b></button>
+            </div>
+            <p class="hint" id="engineCurrent">当前运行：模型加载中…</p>
+            <div class="set-row">
+              <div class="set-label">
+                <b>省电模式</b>
+                <small>降低每帧人脸推理频率（实时约 5 次/秒、视频快速 1 次/秒、慢速约 2.5 次/秒），适合笔记本电池或低端设备；勾选情绪只影响查看，不会减少算力</small>
+              </div>
+              <button id="tgPowerSave" class="switch" type="button" role="switch" aria-checked="false" aria-label="省电模式"><i></i></button>
+            </div>
+            <p class="hint" id="powerSaveStatus">未开启：实时监测每 0.066 秒推理一次、采样 5 次/秒；视频快速每 0.5 秒抽帧、慢速 5 次/秒。情绪筛选只影响查看与总结，不会减少模型推理开销。</p>
+            <p class="hint">实时监测与视频分析共用这个开关：自动 = 先尝试 GPU，失败自动回退 CPU；GPU 每帧更快，CPU 兼容性最好、更省电但每帧耗时更长。切换后刷新页面生效；右上角模型状态会显示实际使用的引擎。多人画面：桌面端每帧最多检测 2 张脸并自动锁定分析主体（面积最大且靠近画面中心的人），手机端只检测 1 张脸以免掉帧；其他脸只画淡虚线框、不参与打分；原主体短暂离开约 1 秒内会等待恢复，超时才切换主体并重置平滑。</p>
+          </div>
+
+          <!-- 戴眼镜识别 -->
+          <div class="card set-card set-wide" id="glassesCard">
+            <div class="card-title"><span>戴眼镜识别</span><span class="card-note" id="glassesNote">未开启</span></div>
+            <div class="set-row">
+              <div class="set-label">
+                <b>戴眼镜优化模式</b>
+                <small>开启后每次开始监测 / 视频分析先用 2.5 秒采集你的中性表情基线并扣除；眼周动作在情绪证据中降权、线索判定阈值抬高，平滑加强并要求连续 3 帧一致，减少镜框与镜片反光造成的误判</small>
+              </div>
+              <button id="tgGlasses" class="switch" type="button" role="switch" aria-checked="false" aria-label="戴眼镜优化模式"><i></i></button>
+            </div>
+            <p class="hint" id="glassesStatus">未开启：按标准模型识别。戴眼镜时镜框和镜片反光容易让眼部动作偏移，建议开启。</p>
+            <p class="hint" id="glassesTips" hidden>拍摄建议：光线从正面或斜上方来，避免强光直射镜片产生反光；脸占画面宽度 1/4 以上，正对镜头（左右偏转不超过约 15°）；细框、非镜面镜片效果最好。墨镜或镀膜反光严重时，眼部动作无法可靠测量，结果会更多依据眉部与嘴部动作。</p>
+          </div>
+
+          <!-- 用户账户：本机账号、密码与退出登录 -->
+          <div class="card set-card set-wide" id="gateCard">
+            <div class="card-title"><span>用户账户</span><span class="card-note" id="gateCardNote">未设置</span></div>
+            <div class="account-head">
+              <label class="account-avatar-pick" id="accountAvatarPick" title="点击上传或更换自定义头像（仅保存在本机浏览器）">
+                <span class="user-avatar lg" id="accountAvatar" aria-hidden="true">?</span>
+                <span class="avatar-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.4-2h7.2L17 8.5h3v10.5H4z"/><circle cx="12" cy="13.4" r="3.2"/></svg></span>
+                <input type="file" id="avatarFile" accept="image/*" aria-label="上传自定义头像" />
+              </label>
+              <div class="account-meta">
+                <b id="accountName">未登录</b>
+                <small id="accountInfo">本机账号只保存在这台设备的浏览器里</small>
+                <small class="account-avatar-hint" id="avatarHint" hidden>点击头像上传自定义头像（仅保存在本机浏览器，不上传）</small>
+              </div>
+            </div>
+            <p class="hint" id="gateCardStatus">本机密码仅防止他人随手打开页面，不是数据加密；所有数据只保存在这台电脑。</p>
+            <div class="gate-card-actions">
+              <button id="btnAvatarReset" class="btn sm ghost" type="button" hidden>恢复默认头像</button>
+              <button id="btnDisclaimer" class="btn sm ghost" type="button">查看免责声明</button>
+              <button id="btnGateChange" class="btn sm ghost" type="button">修改本地密码</button>
+              <button id="btnLogout" class="btn sm" type="button">退出登录</button>
+              <button id="btnGateReset" class="btn sm danger" type="button">重置本机密码</button>
+            </div>
+          </div>
+
+          <!-- 关于作者：作者姓名 / 签名 / GitHub 暂为占位，可在 static/js/about.js 顶部统一替换 -->
+          <div class="card set-card about-card" id="aboutCard">
+            <div class="card-title"><span>关于作者</span><span class="card-note" id="aboutNote">开源 · MIT</span></div>
+            <div class="author-profile">
+              <div class="author-avatar" id="authorAvatar" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.6"/><path d="M4.8 20.2c.8-3.6 3.6-5.5 7.2-5.5s6.4 1.9 7.2 5.5"/></svg>
+              </div>
+              <div class="author-meta">
+                <b id="aboutAuthorName">待补充</b>
+                <small id="aboutAuthorSign">签名待补充</small>
+              </div>
+            </div>
+            <dl class="about-rows">
+              <div class="about-row"><dt>应用</dt><dd>情绪脉搏 EmoPulse</dd></div>
+              <div class="about-row"><dt>版本</dt><dd><span data-app-version>v0.10.15</span></dd></div>
+              <div class="about-row"><dt>GitHub</dt><dd id="aboutGithub">待补充</dd></div>
+              <div class="about-row"><dt>开源许可</dt><dd>MIT</dd></div>
+            </dl>
+          </div>
+
+          <!-- 公益打赏：完全自愿，不设功能锁 -->
+          <div class="card set-card donate-card" id="donateCard">
+            <div class="card-title"><span>公益打赏</span><span class="card-note" id="donateNote">完全自愿</span></div>
+            <div class="donate-body">
+              <div class="donate-qr-wrap">
+                <img id="donateQr" class="donate-qr" src="/static/img/donate-wechat.jpg" width="632" height="704" alt="微信打赏二维码（归零）" loading="lazy" decoding="async" />
+              </div>
+              <div class="donate-copy">
+                <p class="donate-free" id="donateFree"><b>不打赏也可以完全使用。</b>EmoPulse 永久免费、无广告、无功能锁，实时监测、视频分析、历史报告与导出等全部功能都不打折扣。</p>
+                <p class="donate-tip">如果它帮到了你，欢迎自愿扫码支持开发与公益用途；打赏不解锁任何功能，也不会获得额外特权，请量力而行，未成年人请在监护人同意后参与。</p>
+                <span class="donate-tag">微信扫码 · 金额随意</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================== 底部固定导航（参考微信） ============================== -->
+  <nav class="bottom-nav" id="bottomNav" aria-label="主导航">
+    <div class="bottom-nav-inner" id="tabs">
+      <button class="tab active" type="button" data-view="live">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12h4l2.6-6.5 4.2 13 2.6-6.5h5.6"/></svg>
+        <span>实时监测</span>
+      </button>
+      <button class="tab" type="button" data-view="video">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="5.6" width="12.8" height="12.8" rx="3.4"/><path d="M15.6 10.4l5.4-3.2v9.6l-5.4-3.2z"/></svg>
+        <span>视频分析</span>
+      </button>
+      <button class="tab" type="button" data-view="history">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.8" y="3.4" width="14.4" height="17.2" rx="3.4"/><path d="M9 3.8h6M8.8 9.4h6.4M8.8 13.2h6.4M8.8 17h3.8"/></svg>
+        <span>历史报告</span>
+      </button>
+      <button class="tab" type="button" data-view="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.08A1.7 1.7 0 0 0 10.12 3V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1.03z"/></svg>
+        <span>设置</span>
+      </button>
+    </div>
+  </nav>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <!-- 版本说明弹窗（内容来自 /api/changelog，即项目根目录的 CHANGELOG.md） -->
+  <div class="modal-mask" id="changelogMask" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="changelogTitle">
+      <div class="modal-head">
+        <b id="changelogTitle">版本说明</b>
+        <button id="btnChangelogClose" class="icon-btn" type="button" aria-label="关闭版本说明">×</button>
+      </div>
+      <div class="modal-body" id="changelogBody"><p class="hint">正在加载版本说明…</p></div>
+    </div>
+  </div>
+
+  <!-- 背景图位置 / 缩放调整弹窗 -->
+  <div class="modal-mask" id="bgAdjustMask" hidden>
+    <div class="modal bg-adjust-modal" role="dialog" aria-modal="true" aria-labelledby="bgAdjustTitle">
+      <div class="modal-head">
+        <b id="bgAdjustTitle">调整背景图</b>
+        <button id="btnBgAdjustClose" class="icon-btn" type="button" aria-label="关闭背景图调整">×</button>
+      </div>
+      <div class="modal-body bg-adjust-body">
+        <p class="hint">拖动预览图，或调整下面的位置与缩放；可切换宽屏 / 手机比例预览。手机端建议选「完整显示」，人物和两侧不会被裁掉；改动只保存在本机浏览器，不改原图。</p>
+        <div class="bg-adjust-stage">
+          <div class="bg-adjust-frame" id="bgAdjustFrame" title="按住拖动调整焦点位置">
+            <div class="bg-adjust-preview" id="bgAdjustPreview"></div>
+          </div>
+        </div>
+        <div class="bg-adjust-row">
+          <span class="bg-adjust-label">预览比例</span>
+          <div class="glass-style-seg bg-adjust-seg" id="bgAdjustRatio" role="group" aria-label="预览比例">
+            <button type="button" class="glass-style-opt" data-ratio="wide">宽屏 16:9</button>
+            <button type="button" class="glass-style-opt" data-ratio="phone">手机 9:16</button>
+          </div>
+        </div>
+        <div class="bg-adjust-row">
+          <span class="bg-adjust-label">显示方式</span>
+          <div class="glass-style-seg bg-adjust-seg" id="bgAdjustFit" role="group" aria-label="背景图显示方式">
+            <button type="button" class="glass-style-opt" data-fit="cover">填充裁切</button>
+            <button type="button" class="glass-style-opt" data-fit="contain">完整显示</button>
+          </div>
+        </div>
+        <div class="bg-adjust-sliders">
+          <label><span>水平焦点</span><input id="rngBgPosX" type="range" min="0" max="100" step="1" value="50" aria-label="水平焦点" /><output id="outBgPosX">50%</output></label>
+          <label><span>垂直焦点</span><input id="rngBgPosY" type="range" min="0" max="100" step="1" value="50" aria-label="垂直焦点" /><output id="outBgPosY">50%</output></label>
+          <label><span>缩放</span><input id="rngBgZoom" type="range" min="100" max="250" step="5" value="100" aria-label="背景图缩放" /><output id="outBgZoom">100%</output></label>
+        </div>
+      </div>
+      <div class="bg-adjust-actions">
+        <button class="btn sm ghost" id="btnBgAdjustReset" type="button">恢复默认</button>
+        <button class="btn primary sm" id="btnBgAdjustDone" type="button">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/static/js/app.js?v=0.10.15"></script>
+</body>
+</html>

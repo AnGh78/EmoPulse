@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">EmoPulse</string>
+    <string name="title_activity_main">EmoPulse</string>
+    <string name="package_name">com.emopulse.app</string>
+    <string name="custom_url_scheme">com.emopulse.app</string>
+</resources>

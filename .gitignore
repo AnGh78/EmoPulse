@@ -1,0 +1,26 @@
+# 运行数据（真实会话数据库，绝不入库）
+data/
+*.db
+*.db-wal
+*.db-shm
+runtime_port.txt
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# 评测素材 / 第三方录屏
+tools/eval/__pycache__/
+vendor/**/source*.mp4
+
+# 工具二进制与日志
+tools/cloudflared.exe
+tools/mobile_url.txt
+tools/mobile_tunnel.log
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
